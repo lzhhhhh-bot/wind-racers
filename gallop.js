@@ -158,12 +158,14 @@ const Gallop=(()=>{
  function sync(game,animate,until,beep){
    RaceCamera.sync(game,until,beep);
    init();
-   const running=game.phase==='run'||game.phase==='intermission'||game.phase==='finish';
+   // A decision pauses scoring, never the stride clock or the tracking shot.
+   const cruise=game.phase==='switch'||game.phase==='recap'||(game.phase==='pick'&&game.round>1);
+   const running=cruise||['run','intermission','finish'].includes(game.phase);
+   DerbySound.sync(game,running,cruise,animate);
    for(const m of motions){
      const lead=game.last?.h===m.i,group=game.last?.riders.includes(m.i);
-     m.pace=running?(lead?2.25+Math.min(game.last.dist,9)*.08:group?2.3:1.94+m.i*.05):0;
-     m.surge=!!(animate&&group)||m.surge&&running&&!!group;
-     if(animate&&!group)m.surge=false
+     m.pace=!running?0:cruise?1.85+m.i*.045:lead?2.25+Math.min(game.last.dist,9)*.08:group?2.3:1.94+m.i*.05;
+     m.surge=running&&!cruise&&!!group&&(animate||m.surge)
    }
    document.getElementById('scene').classList.toggle('galloping',running)
  }
@@ -181,9 +183,12 @@ const Gallop=(()=>{
      const idle=reduce.matches?0:Math.floor(time/146+m.i*3)%16;
      const index=Math.floor(m.offset);
      render(m.canvas,m.i,index,idle,m.weight);
-     if(m.weight===1&&m.surge&&!reduce.matches){
+     if(m.weight===1&&m.pace>0&&!reduce.matches){
        const beat=Math.floor((index+1)/2)%16;
-       if(m.beat!==beat&&(beat===5||beat===7||beat===11||beat===13))dust(m.el,beat>=11);
+       if(m.beat!==beat&&(beat===5||beat===7||beat===11||beat===13)){
+         if(m.surge||beat===5)dust(m.el,beat>=11);
+         DerbySound.hoof(m.i,beat)
+       }
        m.beat=beat
      }
    }

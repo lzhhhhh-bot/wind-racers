@@ -31,10 +31,7 @@ const btn=(a,s,c='',v='',disabled=false)=>'<button data-a="'+a+'" data-v="'+esc(
 const put=(s,h)=>{let e=$(s);if(e._last!==h){e._last=h;e.innerHTML=h}};
 const money=n=>'<span class="money"><i class="coin"></i>'+n+'</span>';
 function toast(s){clearTimeout(tToast);$('#toast').textContent=s;$('#toast').hidden=false;tToast=setTimeout(()=>$('#toast').hidden=true,3300)}
-function play(seq=[460,620]){
- if(!sound||!ctx)return;
- seq.forEach((hz,i)=>{const o=ctx.createOscillator(),a=ctx.createGain(),t=ctx.currentTime+i*.09;o.type='triangle';o.frequency.value=hz;a.gain.setValueAtTime(.075,t);a.gain.exponentialRampToValueAtTime(.0001,t+.22);o.connect(a);a.connect(ctx.destination);o.start(t);o.stop(t+.24)})
-}
+const play=DerbySound.notes;
 function modal(title,h,key='detail',sticky=false){
  dialog=key;const el=$('#dialog');el.innerHTML='<h2>'+title+(sticky?'':btn('close',icon('x'),'flat'))+'</h2>'+h;
  $('#mask').hidden=false;el.scrollTop=0;refreshMic()
@@ -44,7 +41,7 @@ function refreshMic(){
  document.querySelectorAll('[data-a=mic]').forEach(el=>{el.hidden=mode==='practice'||!me;el.innerHTML=icon(mic?'mic':'mute')+'<span>'+(requesting?'授权中':mic?'闭麦':'开麦')+'</span>';el.title=mic?'闭麦':'开麦';el.classList.toggle('on',mic)})
 }
 
-let g,id,me,code,mode,deadline,mic=false,requesting=false,busy=false,sound=true,tToast,ctx,chatN=0,dialog='',network='',horse=0,stake=3,tail=null,tab=0,tool=0,target=1,weather=1,block=6,lastTag='';
+let g,id,me,code,mode,deadline,mic=false,requesting=false,busy=false,sound=true,tToast,chatN=0,dialog='',network='',horse=0,stake=3,tail=null,tab=0,tool=0,target=1,weather=1,block=6,lastTag='';
 const H=i=>horses[i]?.[0]||'未选',num=i=>'<span class="num '+(horses[i][5]?'yellow':'')+'" style="--c:'+horses[i][2]+'">'+(i+1)+'</span>';
 const change=n=>'<b class="'+(n<0?'negative':'positive')+'">'+(n>0?'+':'')+n+'</b>';
 const racer=i=>'<img src="'+horses[i][3]+'" alt="'+H(i)+'">';
@@ -54,27 +51,37 @@ function tick(){
 }
 function send(extra){close();Room.send({type:'move',rev:g.revision,horse,stake,tail,tool,target,block,weather,...extra})}
 function track(){
- const pos=[...new Set(g.pos)].sort((a,b)=>a-b),min=pos[0],max=pos.at(-1),spread=max-min;
- // Equal gaps remain readable even when one runner gets far ahead.
- const X=v=>{
-   const j=pos.findIndex(x=>x>=v);
-   const ix=j===-1?pos.length-1:!j?0:j-1+(v-pos[j-1])/(pos[j]-pos[j-1]);
-   return spread?Math.min(96,Math.max(4,11+78*(.77*ix/(pos.length-1)+.23*(v-min)/spread))):50
- };
+ // The camera follows the pack. Reserve horizontal space for each rank,
+ // including ties, and use just two depths on the dirt below the rail.
+ const order=g.rank.slice().reverse(),min=g.pos[order[0]],spread=g.pos[order.at(-1)]-min;
+ const slots=order.map((i,j)=>{
+   const rank=j/(order.length-1),distance=spread?(g.pos[i]-min)/spread:rank;
+   return {cell:g.pos[i],x:11+78*(.78*rank+.22*distance),y:86-10*(j%2)}
+ });
+ const groups=[];
+ for(const {cell,x} of slots){
+   if(groups.at(-1)?.cell===cell)groups.at(-1).end=x;
+   else groups.push({cell,start:x,end:x})
+ }
+ function markerX(v){
+   const right=groups.findIndex(p=>p.cell>=v),b=groups[right],a=groups[right-1];
+   if(!b)return 96;
+   if(b.cell===v)return (b.start+b.end)/2;
+   return a?a.end+(b.start-a.end)*(v-a.cell)/(b.cell-a.cell):4
+ }
  const race=g.last,tag=g.series+'-'+g.stage+'-'+g.round+'-'+g.used.length;
  const animate=race&&tag!==lastTag&&g.phase!=='recap';lastTag=tag;
  $('#scene').dataset.sky=g.sky||0;
  $('#bg').style.filter=['','hue-rotate(18deg) saturate(.87)','sepia(.44) hue-rotate(-26deg)'][g.stage]+(g.sky===1?' brightness(.69) grayscale(.35)':'');
  put('#stage',icon('flag')+'<strong>'+courses[g.stage][0]+'</strong><span>第 '+g.round+' / 4 轮</span>');
  put('#weather',icon('sun')+skies[g.sky||0][0]+'<span class="timer"></span>');
- put('#ruler',pos.map(v=>'<b style="left:'+X(v)+'%">'+String(v).padStart(2,'0')+'</b>').join(''));
- put('#markers',(g.blocks||[]).map(i=>'<i class="block" title="'+i+' 格" style="left:'+X(i)+'%"></i>').join(''));
+ put('#ruler',groups.map(({cell,start,end})=>'<span style="left:'+start+'%;width:'+(end-start)+'%"><b>'+String(cell).padStart(2,'0')+'</b></span>').join(''));
+ put('#markers',(g.blocks||[]).map(i=>'<i class="block" title="'+i+' 格" style="left:'+markerX(i)+'%"></i>').join(''));
  put('#running',horses.map((h,i)=>'<div class="runner" id="horse'+i+'" style="--lag:-'+i*.39+'s">'+racer(i)+'<div class="flag"></div></div>').join(''));
  horses.forEach((h,i)=>{
-   const v=g.pos[i],pack=g.rank.filter(k=>g.pos[k]===v),n=pack.length,lane=pos.indexOf(v)%2,idx=n-1-pack.indexOf(i);
-   const x=X(v)+(idx-(n-1)/2)*Math.min(3,7/n),y=n===1?86-lane*10:88-idx*Math.min(21,52/(n-1));
-   const el=$('#horse'+i);el.style.left=x+'%';el.style.top=y+'%';el.style.zIndex=Math.round(y/4);el.style.width=n>1?'min(16cqw,'+(n>=4?17:n===3?22:29)+'cqh)':'';
-   const flag=el.querySelector('.flag');flag.innerHTML=num(i)+(n<3?h[0]:'');flag.classList.toggle('picked',me?.pick?.horse===i);
+   const {x,y}=slots[order.indexOf(i)],el=$('#horse'+i);
+   el.style.left=x+'%';el.style.top=y+'%';el.style.zIndex=Math.round(y/4);
+   const flag=el.querySelector('.flag');flag.innerHTML=num(i)+h[0];flag.classList.toggle('picked',me?.pick?.horse===i);
  });
  Gallop.sync(g,animate,deadline,play);
  const t=$('#notice');t.className='pop';
@@ -82,7 +89,6 @@ function track(){
  else if(g.phase==='recap'||['result','final'].includes(g.phase))t.textContent='本轮第一 · '+H(g.rank[0]);
  else if(race)t.innerHTML=num(race.h)+H(race.h)+' +'+race.dist+' 格'+(race.riders.length>1?' · 搭载 '+(race.riders.length-1)+' 匹':'');
  else t.textContent='';
- if(animate)play([110,86,126,80,105,80,120]);
  put('.ticker','<span>'+icon('horn')+'赛场播报</span><b>'+esc(g.logs[0]||'等待好友入场')+'</b><small>记录 〉</small>')
 }
 function riderStatus(p){
@@ -108,7 +114,7 @@ function recap(r){
 function slip(){
  const phase=g.phase,edit=phase==='pick'&&!me?.pick&&me&&!me.wait,swap=phase==='switch'&&me&&!me.wait&&!me.changed&&!me.decided;
  const a=D.active(g),ready=a.filter(p=>p.ready).length,ally=a.filter(p=>p.rally).length;
- let h='<div class="bar"><h2>'+icon('ticket')+(edit?'我的竞猜':swap?'临场改押':phase==='pick'?'等待开跑':phase==='recap'?'本轮结算':'赛场实况')+'</h2>';
+ let h='<div class="bar"><h2>'+icon('ticket')+(edit?'我的竞猜':swap?'临场改押':phase==='pick'?(g.round===1?'等待开跑':'等待竞猜'):phase==='recap'?'本轮结算':'赛场实况')+'</h2>';
  if(edit)h+='<div class="tabs">'+btn('tab','猜第一',!tab?'active':'',0)+btn('tab','猜末名'+(tail!==null?' · '+H(tail):''),tab?'active':'',1)+'</div>';
  else h+='<small class="timer"></small>';
  h+=(me?money(me.stack):'观战')+'</div>';
@@ -133,7 +139,7 @@ function slip(){
 function render(){
  put('#series',(mode==='practice'?'单人练习':'好友赛')+' · 三场杯赛 '+[1,2,3].map(x=>'<b class="'+(x===g.stage+1?'now':'')+'">0'+x+'</b>').join('<i></i>'));
  put('[data-a=room]',icon('room')+(mode==='practice'?'好友联机':esc(code)));
- put('[data-a=audio]',icon(sound?'audio':'off'));put('[data-a=help]',icon('help')+'<span>玩法</span>');put('[data-a=exit]',icon('exit'));$('[data-a=exit]').hidden=mode==='practice';
+ put('[data-a=audio]',icon(sound?'audio':'off'));$('[data-a=audio]').setAttribute('aria-pressed',String(sound));put('[data-a=help]',icon('help')+'<span>玩法</span>');put('[data-a=exit]',icon('exit'));$('[data-a=exit]').hidden=mode==='practice';
  refreshMic();track();leaderboard();slip();tick()
 }
 function show(next,who,kind,room,until){
@@ -170,10 +176,10 @@ function roomPanel(){
 }
 
 function help(){
- modal('玩法说明','<p>三场杯赛，每场四轮。每场重新抽取马名、毛色、骑手服与特性。初始 80 分，累计积分最高的人夺冠。仅用虚拟积分。</p><h3>每轮同时竞猜</h3><p>选一匹马猜本轮第一，投入 1、3 或 5 分。猜中净赚投入 × 卡面倍数，第二名不扣分，其余扣投入。切到「猜末名」额外选一匹，猜对加 7 分。首轮选择还锁定全场冠军，四轮后猜中再加 18 分。</p><h3>开跑和搭车</h3><p>赛前展示的格数为出栏后身位。首轮锁定后，五匹马同线出栏，每轮打乱行动顺序，各掷一次 1～4。落在同格时，后来者叠在上方，名次更高。下面的马行动时带走自己上面的马。看马头号码和下方格数，点详情可查特性。起跑时倒一加 2 格、倒二加 1 格。</p><h3>临场改押</h3><p>前两匹行动完可改押本轮第一，每场限一次，花 1 分，保留初始倍数表、原道具、末名与冠军选择。好友房竞猜 25 秒，改押 8.5 秒，超时默认投领跑者 1 分或不改押。练习不限时。</p><h3>道具与匿名</h3><p>每种道具每场限一次，每轮选一种。兴奋剂和泻药在本轮结算时只公布受影响的马。其他道具开跑后公开。喊话可召集围堵，至少两人选围堵才生效。胡萝卜和香蕉皮同马最多各叠两次，其他同类效果不叠加。最终至少前进一格。</p>'+courses.map((c,i)=>'<p><b>0'+(i+1)+' '+c[0]+'</b> · '+c[1]+'</p>').join('')+btn('info','查看赛马特性','wide green'))
+ modal('玩法说明','<p>三场杯赛，每场四轮。每场重新抽取马名、毛色、骑手服与特性。初始 80 分，累计积分最高的人夺冠。仅用虚拟积分。</p><h3>每轮同时竞猜</h3><p>选一匹马猜本轮第一，投入 1、3 或 5 分。猜中净赚投入 × 卡面倍数，第二名不扣分，其余扣投入。切到「猜末名」额外选一匹，猜对加 7 分。首轮选择还锁定全场冠军，四轮后猜中再加 18 分。</p><h3>开跑和搭车</h3><p>赛前展示的格数为出栏后身位。首轮锁定后，五匹马同线出栏，每轮打乱行动顺序，各掷一次 1～4。同格的马共用一条格数标尺，后来者靠右，名次更高。左边的马行动时，会带上同格中排在它右边的马。看马头号码和下方格数，点详情可查特性。起跑时倒一加 2 格、倒二加 1 格。</p><h3>临场改押</h3><p>出栏后赛马持续奔跑，改押与轮间竞猜期间相对名次不变。前两匹行动完可改押本轮第一，每场限一次，花 1 分，保留初始倍数表、原道具、末名与冠军选择。好友房竞猜 25 秒，改押 8.5 秒，超时默认投领跑者 1 分或不改押。练习不限时。</p><h3>道具与匿名</h3><p>每种道具每场限一次，每轮选一种。兴奋剂和泻药在本轮结算时只公布受影响的马。其他道具开跑后公开。喊话可召集围堵，至少两人选围堵才生效。胡萝卜和香蕉皮同马最多各叠两次，其他同类效果不叠加。最终至少前进一格。</p>'+courses.map((c,i)=>'<p><b>0'+(i+1)+' '+c[0]+'</b> · '+c[1]+'</p>').join('')+btn('info','查看赛马特性','wide green'))
 }
 function info(){
- modal('参赛阵容',btn('stride','奔跑慢放 · '+H(horse),'wide green',horse)+g.rank.map((i,j)=>'<div class="row">'+num(i)+racer(i).replace('<img','<img width="62"')+'<div><b>'+H(i)+' · '+g.pos[i]+' 格</b><br><small>'+horses[i][1]+(g.tired?.includes(i)?' · 疲劳 −2':'')+'</small></div><b class="right">第 '+(j+1)+' 名</b></div>').join('')+'<p>'+courses[g.stage][1]+'。同格时上方的马领先，下方前进会带上它。</p>')
+ modal('参赛阵容',btn('stride','奔跑慢放 · '+H(horse),'wide green',horse)+g.rank.map((i,j)=>'<div class="row">'+num(i)+racer(i).replace('<img','<img width="62"')+'<div><b>'+H(i)+' · '+g.pos[i]+' 格</b><br><small>'+horses[i][1]+(g.tired?.includes(i)?' · 疲劳 −2':'')+'</small></div><b class="right">第 '+(j+1)+' 名</b></div>').join('')+'<p>'+courses[g.stage][1]+'。同格时右边的马领先，左边的马前进会带上它。</p>')
 }
 function toolPanel(){
  modal('选择道具','<p>每种每场限一次 · 本轮支持 '+H(horse)+' <b class="timer"></b></p><div class="tools">'+tools.map(([n,d],i)=>btn('tool','<b>'+n+(me.spent.includes(i)?' · 已用':[4,5].includes(i)?' · 匿名':'')+'</b><small>'+d+'</small>',tool===i?'active':'',i,me.spent.includes(i))).join('')+'</div><p>兴奋剂和泻药只在轮末公布受影响的马。其他道具开跑后公开。</p>');tick()
@@ -230,7 +236,7 @@ function action(a,v){
  case 'restart':Room.practice('小骑手');return;
  case 'say':if(!me)return toast('观战席不能喊话');return modal('赛场喊话','<div class="btns">'+lines.map((l,i)=>btn('line',l,'',i)).join('')+'</div>'+g.chat.map(x=>'<p>'+esc(x.name)+' · '+lines[x.i]+'</p>').join(''));
  case 'line':close();Room.send({type:'say',i:n});return;
- case 'audio':sound=!sound;Voice.setSound(sound);render();toast(sound?'声音已开启':'游戏和语音已静音');return;
+ case 'audio':sound=!sound;DerbySound.enable(sound);Voice.setSound(sound);render();toast(sound?'声音已开启':'游戏和语音已静音');return;
  case 'mic':Voice.toggle();return;
  case 'room':return roomPanel();
  case 'join':case 'create':case 'watch':{
@@ -253,7 +259,7 @@ function action(a,v){
  }
 }
 document.addEventListener('click',e=>{
- try{ctx??=new AudioContext();if(ctx.state==='suspended')ctx.resume()}catch{}
+ try{DerbySound.unlock()}catch{}
  const b=e.target.closest('button');if(b&&!b.disabled)action(b.dataset.a,b.dataset.v);
  else if(e.target===$('#mask')&&$('#dialog [data-a="close"]'))action('close')
 });

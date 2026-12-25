@@ -48,10 +48,10 @@ const RaceCamera=(()=>{
  }
  function cue(key,notes){
    if(shot.sound===key)return;
-   shot.sound=key;shot.beep(notes)
+   shot.sound=key;DerbySound.cue(key);shot.beep(notes)
  }
  function gates(t,motions){
-   const go=t-2.1,exit=ease(go/1.78),open=ease(go/.21),slip=ease(go/1.15);
+   const go=t-2.1,exit=ease((go-.83)/.91),open=ease(go/.21),slip=ease(go/1.15);
    const width=Math.min(h*.236,w*.185);
    track(.205+exit*.39,slip*1.4,1.08);
    for(let j=0;j<=5;j++){
@@ -86,9 +86,9 @@ const RaceCamera=(()=>{
    // Ease from the diagonal view to the ordinary side-on racing view.
    if(go>=0){
      for(const {m,size,gx,gy,tx,ty,k} of units){
-       const u=ease((go-.83)/.91);
-       runner(m,lerp(w*(.495-k*.061)+h*.32*go,tx,u),lerp(gy,ty,u),
-         lerp(size,Math.min(w*(w<720?.2:.15),h*.4)*1.16,u),true)
+       // Move the horizon and hoof anchors together as the camera turns.
+       runner(m,lerp(w*(.495-k*.061)+h*.32*go,tx,exit),lerp(gy,ty,exit),
+         lerp(size,Math.min(w*(w<720?.2:.15),h*.4)*1.16,exit),true)
      }
    }
    if(go<.85){

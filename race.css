@@ -39,7 +39,8 @@ main{padding:18px 0 28px}
 #notice:empty{display:none}
 .pop{font-size:18px;background:#fffbea;color:var(--ink);padding:7px 14px;border:2px solid;border-radius:10px;box-shadow:0 4px #162c2a}
 #ruler{position:absolute;inset:91% 0 0;background:repeating-linear-gradient(90deg,#ffe7b9 0 9%,#eed2a0 9% 9.4%) top left /100% 4px no-repeat,linear-gradient(#552a1540,#743e2510 70%,transparent);border-top:3px solid #fffbdbda}
-#ruler b{position:absolute;color:#653f24;transform:translateX(-50%);top:-10px;padding:0 6px;background:#ffedbb;border:2px solid #8c603b;border-radius:4px;font:bold 13px monospace}
+#ruler span{position:absolute;top:-3px;height:5px;background:#ffda72;box-shadow:0 0 0 1px #8c603b;border-radius:4px}
+#ruler b{position:absolute;left:50%;color:#653f24;transform:translateX(-50%);top:-10px;padding:0 6px;background:#ffedbb;border:2px solid #8c603b;border-radius:4px;font:bold 13px monospace}
 .runner{position:absolute;width:min(15cqw,40cqh);min-height:0;aspect-ratio:1.38;transform:translate(-50%,-100%);transition:left .83s cubic-bezier(.34,.1,.29,1),top .58s,width .42s;pointer-events:none}
 .runner img{width:100%;height:100%;position:absolute;bottom:0;filter:drop-shadow(0 3px 0 #50200535)}
 .runner:before{content:"";position:absolute;inset:88% 3% -2% 7%;background:#723b2447;border-radius:50%}
@@ -149,10 +150,13 @@ input{width:100%;min-width:0}
 .runner .flag{z-index:2}
 .hoofprint{position:absolute;bottom:3%;height:8%;width:9%;border-radius:50%;background:#fff4c9bf;box-shadow:-7px 1px #ffdda398,4px 3px #ffe8b47a;animation:hoof-dust .33s ease-out forwards}
 @keyframes hoof-dust{to{transform:translate(-220%,-110%) scale(1.5);opacity:0}}
+/* Scroll only the sand between rail and distance ruler. */
+#scene.galloping #bg:after{content:'';position:absolute;inset:61% -240cqh 10% 0;background:url(valley.webp) 0 85.915% /240cqh 100cqh repeat-x;mask-image:linear-gradient(transparent,#000 10% 90%,transparent);animation:ground 2.15s linear infinite}
+@keyframes ground{to{transform:translateX(-240cqh)}}
 #scene.galloping:before{content:'';position:absolute;top:61%;bottom:10%;left:0;right:0;pointer-events:none;opacity:.64;background:repeating-linear-gradient(90deg,#fff4ba 0 12px,transparent 12px 130px) 0 8% / 260px 2px repeat-x,repeating-linear-gradient(90deg,#c67745 0 6px,transparent 6px 65px) 32px 44% / 260px 2px repeat-x,repeating-linear-gradient(90deg,transparent 0 32px,#ffe19d 32px 52px,transparent 52px 130px) 0 88% / 260px 3px repeat-x;animation:passing .7s linear infinite}
 @keyframes passing{to{background-position:-130px 8%,-228px 44%,-390px 88%}}
 .paddock{background:url(valley.webp) 50% 74%/auto 160%;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
 #stride{display:block;margin:auto;width:88%;max-width:340px;image-rendering:pixelated}
-@media(prefers-reduced-motion:reduce){#scene.galloping:before{display:none}}
+@media(prefers-reduced-motion:reduce){#scene.galloping:before,#scene.galloping #bg:after{display:none}}
 #race-film{position:absolute;inset:0;width:100%;height:100%;z-index:33;pointer-events:none}
 @media(max-width:490px){.pick .line{font-size:12px}.flag{font-size:9px}.tabs button{padding:0 5px}.rail button[data-a=tools]{font-size:11px}}
