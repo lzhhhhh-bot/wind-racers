@@ -197,8 +197,9 @@ const Room = (() => {
       if(Race.complete(g)){Race.timeout(g);return update()}
       if(!solo)deadline=until||Date.now()+(g.phase==='pick'?25000:8500);
     }else if(g.phase==='recap')deadline=until||Date.now()+5000;
+    else if(g.phase==='run'&&g.round===1&&!g.used.length)deadline=until||Date.now()+Race.GATE_MS;
     else if(g.phase==='run'||g.phase==='intermission')deadline=until||Date.now()+1350;
-    else if(g.phase==='finish')deadline=until||Date.now()+2400;
+    else if(g.phase==='finish')deadline=until||Date.now()+(g.round===4?Race.FINISH_MS:2400);
     else if(g.phase==='result'&&!solo)deadline=until||Date.now()+20000;
     if(deadline)timer=setTimeout(auto,Math.max(5,deadline-Date.now()));
     broadcast();
@@ -473,7 +474,7 @@ const Room = (() => {
     notifyTimer=setTimeout(()=>{
       if(epoch===e&&!live)hooks.busy(code?'正在尝试备用中继，请保持房主页面在前台…':'正在连接备用中继…');
     },4500);
-    const prefix='fcrace-lzh-v1-';
+    const prefix='fcrace-lzh-v2-';
     async function hosted(){
       if(e!==epoch||live||code)return;
       if(takeover){

@@ -18,9 +18,9 @@ const Relay=(()=>{
   }
   async function lobby(code){
     const raw=await crypto.subtle.importKey('raw',utf8.encode(code),'PBKDF2',false,['deriveBits']);
-    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:utf8.encode('wind-racers/v1'),iterations:180000},raw,384);
+    const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:utf8.encode('wind-racers/v2'),iterations:180000},raw,384);
     // Neither the public topic nor the rendezvous messages contain the room code.
-    const name='windrun1/'+hex(new Uint8Array(bits,0,16));
+    const name='windrun2/'+hex(new Uint8Array(bits,0,16));
     const key=await crypto.subtle.importKey('raw',bits.slice(16),aes,false,['encrypt','decrypt']);
     return {name,key};
   }

@@ -45,9 +45,9 @@ function refreshMic(){
 }
 
 let g,id,me,code,mode,deadline,mic=false,requesting=false,busy=false,sound=true,tToast,ctx,chatN=0,dialog='',network='',horse=0,stake=3,tail=null,tab=0,tool=0,target=1,weather=1,block=6,lastTag='';
-const H=i=>horses[i]?.[0]||'未选',num=i=>'<span class="num '+(i===2?'yellow':'')+'" style="--c:'+horses[i][2]+'">'+(i+1)+'</span>';
+const H=i=>horses[i]?.[0]||'未选',num=i=>'<span class="num '+(horses[i][5]?'yellow':'')+'" style="--c:'+horses[i][2]+'">'+(i+1)+'</span>';
 const change=n=>'<b class="'+(n<0?'negative':'positive')+'">'+(n>0?'+':'')+n+'</b>';
-const racer=i=>'<img src="h'+i+'.webp" alt="'+H(i)+'">';
+const racer=i=>'<img src="'+horses[i][3]+'" alt="'+H(i)+'">';
 const actionText=b=>!b?.tool?'':tools[b.tool][0]+([2,5].includes(b.tool)?' → '+H(b.target):b.tool===6?' · '+b.block+' 格':b.tool===8?' · '+skies[b.weather][0]:'');
 function tick(){
  document.querySelectorAll('.timer').forEach(t=>t.textContent=deadline?Math.max(0,Math.ceil((deadline-Date.now())/1000))+'s':'')
@@ -69,15 +69,14 @@ function track(){
  put('#weather',icon('sun')+skies[g.sky||0][0]+'<span class="timer"></span>');
  put('#ruler',pos.map(v=>'<b style="left:'+X(v)+'%">'+String(v).padStart(2,'0')+'</b>').join(''));
  put('#markers',(g.blocks||[]).map(i=>'<i class="block" title="'+i+' 格" style="left:'+X(i)+'%"></i>').join(''));
- if(!$('#running').children.length)put('#running',horses.map((h,i)=>'<div class="runner" id="horse'+i+'" style="--lag:-'+i*.39+'s">'+racer(i)+'<div class="flag"></div></div>').join(''));
+ put('#running',horses.map((h,i)=>'<div class="runner" id="horse'+i+'" style="--lag:-'+i*.39+'s">'+racer(i)+'<div class="flag"></div></div>').join(''));
  horses.forEach((h,i)=>{
    const v=g.pos[i],pack=g.rank.filter(k=>g.pos[k]===v),n=pack.length,lane=pos.indexOf(v)%2,idx=n-1-pack.indexOf(i);
    const x=X(v)+(idx-(n-1)/2)*Math.min(3,7/n),y=n===1?86-lane*10:88-idx*Math.min(21,52/(n-1));
    const el=$('#horse'+i);el.style.left=x+'%';el.style.top=y+'%';el.style.zIndex=Math.round(y/4);el.style.width=n>1?'min(16cqw,'+(n>=4?17:n===3?22:29)+'cqh)':'';
    const flag=el.querySelector('.flag');flag.innerHTML=num(i)+(n<3?h[0]:'');flag.classList.toggle('picked',me?.pick?.horse===i);
-   if(!animate&&(!race||g.phase==='recap'||g.phase==='result'||g.phase==='final'))el.classList.remove('running');
-   if(animate&&race.riders.includes(i)){el.classList.remove('running');void el.offsetWidth;el.classList.add('running')}
  });
+ Gallop.sync(g,animate,deadline,play);
  const t=$('#notice');t.className='pop';
  if(g.phase==='switch')t.textContent='临场改押 · 仅限一次';
  else if(g.phase==='recap'||['result','final'].includes(g.phase))t.textContent='本轮第一 · '+H(g.rank[0]);
@@ -139,7 +138,7 @@ function render(){
 }
 function show(next,who,kind,room,until){
  const changed=next.revision!==g?.revision||mode!==kind||id!==who||next.series!==g?.series;
- g=next;id=who;mode=kind;code=room;deadline=until;me=g.players.find(p=>p.id===id);
+ g=next;Stable.set(g.field);id=who;mode=kind;code=room;deadline=until;me=g.players.find(p=>p.id===id);
  if(changed||busy){
    close();busy=false;tab=0;
    if(g.phase==='pick'){
@@ -171,10 +170,10 @@ function roomPanel(){
 }
 
 function help(){
- modal('玩法说明','<p>三场杯赛，每场四轮。初始 80 分，累计积分最高的人夺冠。仅用虚拟积分。</p><h3>每轮同时竞猜</h3><p>选一匹马猜本轮第一，投入 1、3 或 5 分。猜中净赚投入 × 卡面倍数，第二名不扣分，其余扣投入。切到「猜末名」额外选一匹，猜对加 7 分。首轮选择还锁定全场冠军，四轮后猜中再加 18 分。</p><h3>开跑和搭车</h3><p>五匹马随机排位，每轮打乱行动顺序，各掷一次 1～4。落在同格时，后来者叠在上方，名次更高。下面的马行动时带走自己上面的马。看马头号码和下方格数，点详情可查特性。起跑时倒一加 2 格、倒二加 1 格。</p><h3>临场改押</h3><p>前两匹行动完可改押本轮第一，每场限一次，花 1 分，保留初始倍数表、原道具、末名与冠军选择。好友房竞猜 25 秒，改押 8.5 秒，超时默认投领跑者 1 分或不改押。练习不限时。</p><h3>道具与匿名</h3><p>每种道具每场限一次，每轮选一种。兴奋剂和泻药在本轮结算时只公布受影响的马。其他道具开跑后公开。喊话可召集围堵，至少两人选围堵才生效。胡萝卜和香蕉皮同马最多各叠两次，其他同类效果不叠加。最终至少前进一格。</p>'+courses.map((c,i)=>'<p><b>0'+(i+1)+' '+c[0]+'</b> · '+c[1]+'</p>').join('')+btn('info','查看赛马特性','wide green'))
+ modal('玩法说明','<p>三场杯赛，每场四轮。每场重新抽取马名、毛色、骑手服与特性。初始 80 分，累计积分最高的人夺冠。仅用虚拟积分。</p><h3>每轮同时竞猜</h3><p>选一匹马猜本轮第一，投入 1、3 或 5 分。猜中净赚投入 × 卡面倍数，第二名不扣分，其余扣投入。切到「猜末名」额外选一匹，猜对加 7 分。首轮选择还锁定全场冠军，四轮后猜中再加 18 分。</p><h3>开跑和搭车</h3><p>赛前展示的格数为出栏后身位。首轮锁定后，五匹马同线出栏，每轮打乱行动顺序，各掷一次 1～4。落在同格时，后来者叠在上方，名次更高。下面的马行动时带走自己上面的马。看马头号码和下方格数，点详情可查特性。起跑时倒一加 2 格、倒二加 1 格。</p><h3>临场改押</h3><p>前两匹行动完可改押本轮第一，每场限一次，花 1 分，保留初始倍数表、原道具、末名与冠军选择。好友房竞猜 25 秒，改押 8.5 秒，超时默认投领跑者 1 分或不改押。练习不限时。</p><h3>道具与匿名</h3><p>每种道具每场限一次，每轮选一种。兴奋剂和泻药在本轮结算时只公布受影响的马。其他道具开跑后公开。喊话可召集围堵，至少两人选围堵才生效。胡萝卜和香蕉皮同马最多各叠两次，其他同类效果不叠加。最终至少前进一格。</p>'+courses.map((c,i)=>'<p><b>0'+(i+1)+' '+c[0]+'</b> · '+c[1]+'</p>').join('')+btn('info','查看赛马特性','wide green'))
 }
 function info(){
- modal('参赛阵容',g.rank.map((i,j)=>'<div class="row">'+num(i)+racer(i).replace('<img','<img width="62"')+'<div><b>'+H(i)+' · '+g.pos[i]+' 格</b><br><small>'+horses[i][1]+(g.tired?.includes(i)?' · 疲劳 −2':'')+'</small></div><b class="right">第 '+(j+1)+' 名</b></div>').join('')+'<p>'+courses[g.stage][1]+'。同格时上方的马领先，下方前进会带上它。</p>')
+ modal('参赛阵容',btn('stride','奔跑慢放 · '+H(horse),'wide green',horse)+g.rank.map((i,j)=>'<div class="row">'+num(i)+racer(i).replace('<img','<img width="62"')+'<div><b>'+H(i)+' · '+g.pos[i]+' 格</b><br><small>'+horses[i][1]+(g.tired?.includes(i)?' · 疲劳 −2':'')+'</small></div><b class="right">第 '+(j+1)+' 名</b></div>').join('')+'<p>'+courses[g.stage][1]+'。同格时上方的马领先，下方前进会带上它。</p>')
 }
 function toolPanel(){
  modal('选择道具','<p>每种每场限一次 · 本轮支持 '+H(horse)+' <b class="timer"></b></p><div class="tools">'+tools.map(([n,d],i)=>btn('tool','<b>'+n+(me.spent.includes(i)?' · 已用':[4,5].includes(i)?' · 匿名':'')+'</b><small>'+d+'</small>',tool===i?'active':'',i,me.spent.includes(i))).join('')+'</div><p>兴奋剂和泻药只在轮末公布受影响的马。其他道具开跑后公开。</p>');tick()
@@ -194,9 +193,9 @@ function history(){
  modal('赛事记录',h+'<h3>赛场播报</h3>'+g.logs.map(s=>'<p>'+esc(s)+'</p>').join('')+g.history.map((s,i)=>btn('past',courses[s.stage][0]+' · 结算','wide',i)).join(''))
 }
 function result(i=0){
- const x=g.history[i],final=x.stage===2;
- modal(final?'杯赛冠军 · '+esc(x.scores[0].name):courses[x.stage][0]+' · 完赛',(i===0?recap(g.reports[0]):'<p>'+H(x.winner)+' 夺冠</p>'+x.checks.map(c=>'<p>第 '+c.round+' 轮药检 · '+(c.effects.map((s,j)=>s?H(j)+' '+s:'').filter(Boolean).join('，')||'无记录')+'</p>').join(''))+
- '<h3>积分榜</h3>'+x.scores.map((p,j)=>'<div class="entry"><i>'+(j+1)+'</i><b>'+esc(p.name)+'</b><small>冠军票 '+H(p.champion)+' · '+change(p.profit)+'</small><strong>'+p.stack+'</strong></div>').join('')+
+ const x=g.history[i],final=x.stage===2,oldName=i=>horseName(x.field,i);
+ modal(final?'杯赛冠军 · '+esc(x.scores[0].name):courses[x.stage][0]+' · 完赛',(i===0?recap(g.reports[0]):'<p>'+oldName(x.winner)+' 夺冠</p>'+x.checks.map(c=>'<p>第 '+c.round+' 轮药检 · '+(c.effects.map((s,j)=>s?oldName(j)+' '+s:'').filter(Boolean).join('，')||'无记录')+'</p>').join(''))+
+ '<h3>积分榜</h3>'+x.scores.map((p,j)=>'<div class="entry"><i>'+(j+1)+'</i><b>'+esc(p.name)+'</b><small>冠军票 '+oldName(p.champion)+' · '+change(p.profit)+'</small><strong>'+p.stack+'</strong></div>').join('')+
  (i===0?(final?btn(mode==='practice'?'restart':'room','再来一场杯赛','wide gold'):mode==='guest'?'<p>下一场即将自动开始</p>':btn('next','进入下一场','wide gold')):'')+btn('record','回看战报','wide'))
 }
 function action(a,v){
@@ -209,6 +208,11 @@ function action(a,v){
   else{horse=n;if([2,5].includes(tool)&&target===horse){tool=0;toast('已取消针对这匹马的道具')}}
   play([550]);slip();return;
  case 'info':return info();
+ case 'stride':
+   modal('奔跑慢放 · '+H(n),'<div class="paddock"><canvas width="260" height="215" id="stride"></canvas></div><div class="btns">'+horses.map((_,i)=>btn('stride',num(i),i===n?'active':'',i)).join('')+'</div><div class="btns">'+btn('pace','正常速度','',1)+btn('pace','慢放',matchMedia('(prefers-reduced-motion: reduce)').matches?'':'active',.35)+btn('pace','暂停',matchMedia('(prefers-reduced-motion: reduce)').matches?'active':'',0)+btn('pace','逐帧','',-1)+'</div>'+btn('info','返回阵容','wide'));
+   Gallop.preview(n);return;
+ case 'pace':
+   Gallop.rate(n);document.querySelectorAll('[data-a=pace]').forEach(b=>b.classList.toggle('active',Number(b.dataset.v)===Math.max(0,n)));return;
  case 'stake':stake=n;slip();return;
  case 'tools':return toolPanel();
  case 'tool':return chooseTool(n);
@@ -260,6 +264,8 @@ Room.init({show,note:toast,voiceCapable:Voice.capable,signal:m=>Voice.signal(m),
  ready(s){network=s||''},
  fail(s,k){busy=true;modal('联机提示','<p>'+esc(s)+'</p>'+btn('cancelJoin','返回练习','wide gold'),'fail',true)},
  network:s=>network=s});
+Stable.load().then(()=>{
 Room.practice('小骑手');
 setInterval(tick,240);
 if(/^#room=[A-Z2-9]{6}$/i.test(location.hash))login(location.hash.slice(6));
+}).catch(err=>{console.error(err);toast('赛马资源加载失败，请刷新页面重试')});
